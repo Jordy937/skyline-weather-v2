@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skyline — Weather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cloud:#F2EFE9;
+    --ink:#152238;
+    --ink-soft:rgba(21,34,56,0.62);
+    --gold:#E8B84B;
+    --coral:#FF8C61;
+    --line:rgba(21,34,56,0.14);
+    --glass:rgba(255,255,255,0.30);
+    --glass-border:rgba(255,255,255,0.45);
+    --good:#4C9A6A; --moderate:#D9A63C; --unhealthy:#D9713C; --bad:#B4432E;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    min-height:100vh;
+    overflow-x:hidden;
+    background:linear-gradient(180deg,#4A6FA5 0%, #8AA9C9 45%, #E8C9A0 100%);
+    transition: background 1.8s ease;
+    position:relative;
+  }
+  @media (prefers-reduced-motion: no-preference){
+    .drift{ animation: drift 60s linear infinite; }
+    .drift2{ animation: drift 90s linear infinite reverse; }
+    @keyframes drift{ from{ transform:translateX(-10%);} to{ transform:translateX(110%);} }
+    .twinkle{ animation: twinkle 3.5s ease-in-out infinite; }
+    @keyframes twinkle{ 0%,100%{opacity:.15;} 50%{opacity:.9;} }
+  }
+
+  #sky-layer{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .cloud{ position:absolute; opacity:0.55; filter:blur(1px); }
+  .star{ position:absolute; width:2px; height:2px; background:#fff; border-radius:50%; }
+
+  .wrap{ position:relative; z-index:1; max-width:640px; margin:0 auto; padding:28px 20px 80px; min-height:100vh; }
+
+  header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:26px; gap:12px; }
+  .brand{ font-family:'Fraunces',serif; font-weight:500; font-size:20px; letter-spacing:0.01em; color:var(--ink); white-space:nowrap; }
+  .brand span{ color:var(--coral); }
+  .header-right{ display:flex; align-items:center; gap:10px; }
+  .clock{ font-family:'Space Mono',monospace; font-size:12px; color:var(--ink-soft); letter-spacing:0.04em; text-align:right; }
+  .unit-toggle{
+    display:flex; border:1px solid var(--glass-border); border-radius:10px; overflow:hidden;
+    background:var(--glass); backdrop-filter:blur(8px);
+  }
+  .unit-toggle button{
+    border:none; background:transparent; padding:6px 10px; font-family:'Space Mono',monospace;
+    font-size:12px; color:var(--ink-soft); cursor:pointer;
+  }
+  .unit-toggle button.active{ background:var(--ink); color:var(--cloud); }
+
+  form#search{ display:flex; gap:8px; margin-bottom:12px; }
+  #city-input{
+    flex:1; padding:13px 16px; border-radius:14px; border:1px solid var(--glass-border);
+    background:var(--glass); backdrop-filter:blur(10px); font-family:'Inter'; font-size:15px;
+    color:var(--ink); outline:none;
+  }
+  #city-input::placeholder{ color:var(--ink-soft); }
+  #city-input:focus{ border-color:var(--ink); }
+  .btn{
+    padding:13px 18px; border-radius:14px; border:1px solid var(--glass-border); background:var(--ink);
+    color:var(--cloud); font-family:'Inter'; font-weight:600; font-size:14px; cursor:pointer;
+    transition: transform .15s ease, opacity .15s ease;
+  }
+  .btn:hover{ transform:translateY(-1px); opacity:.92; }
+  .btn.ghost{ background:var(--glass); color:var(--ink); backdrop-filter:blur(10px); }
+  .btn:focus-visible, #city-input:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+
+  .recent{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; }
+  .chip{
+    font-family:'Space Mono',monospace; font-size:11px; padding:6px 10px; border-radius:999px;
+    background:var(--glass); border:1px solid var(--glass-border); color:var(--ink-soft); cursor:pointer;
+  }
+  .chip:hover{ color:var(--ink); }
+
+  #status{ font-size:13px; color:var(--ink-soft); margin-bottom:14px; min-height:16px; }
+
+  .hero{ text-align:center; padding:10px 0 8px; }
+  .place{ font-family:'Fraunces',serif; font-weight:500; font-size:22px; margin-bottom:2px; }
+  .place-sub{ font-size:12px; color:var(--ink-soft); letter-spacing:0.03em; margin-bottom:18px; font-family:'Space Mono',monospace; }
+  .temp-row{ display:flex; align-items:center; justify-content:center; gap:22px; }
+  .temp{ font-family:'Fraunces',serif; font-weight:300; font-size:clamp(88px,26vw,150px); line-height:0.9; letter-spacing:-0.02em; }
+  .temp sup{ font-size:0.32em; font-weight:400; top:-0.5em; }
+  .icon-big{ font-size:64px; line-height:1; filter:drop-shadow(0 8px 18px rgba(0,0,0,0.15)); }
+  .condition{ font-family:'Inter'; font-weight:600; font-size:17px; margin-top:6px; }
+  .feels{ font-size:13px; color:var(--ink-soft); margin-top:4px; }
+  .hilo{ font-family:'Space Mono',monospace; font-size:13px; margin-top:10px; color:var(--ink-soft); }
+  .hilo b{ color:var(--ink); font-weight:700; }
+
+  .horizon{ height:1px; background:linear-gradient(90deg,transparent,var(--line),transparent); margin:30px 0 24px; }
+
+  /* Day arc — signature element: sun/moon position between sunrise & sunset */
+  .arc-card{
+    background:var(--glass); border:1px solid var(--glass-border); backdrop-filter:blur(8px);
+    border-radius:20px; padding:18px 20px 12px; margin-bottom:22px;
+  }
+  .arc-title{ font-family:'Space Mono',monospace; font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px; }
+  .arc-svg{ width:100%; height:auto; display:block; }
+  .arc-times{ display:flex; justify-content:space-between; font-family:'Space Mono',monospace; font-size:11px; color:var(--ink-soft); margin-top:2px; }
+
+  .hourly{ display:flex; gap:6px; overflow-x:auto; padding-bottom:10px; margin-bottom:22px; scrollbar-width:thin; }
+  .hour-card{
+    flex:0 0 auto; width:64px; padding:14px 0; border-radius:16px; text-align:center;
+    background:var(--glass); border:1px solid var(--glass-border); backdrop-filter:blur(8px);
+  }
+  .hour-card .t{ font-family:'Space Mono',monospace; font-size:11px; color:var(--ink-soft); margin-bottom:8px; }
+  .hour-card .ic{ font-size:20px; margin-bottom:8px; }
+  .hour-card .v{ font-weight:600; font-size:14px; }
+
+  .grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:22px; }
+  .stat{
+    background:var(--glass); border:1px solid var(--glass-border); backdrop-filter:blur(8px);
+    border-radius:16px; padding:16px 18px;
+  }
+  .stat .label{ font-family:'Space Mono',monospace; font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:8px; }
+  .stat .value{ font-family:'Fraunces',serif; font-size:24px; font-weight:500; display:flex; align-items:center; gap:8px; }
+  .stat .value small{ font-family:'Inter'; font-size:13px; font-weight:500; }
+  .compass{ display:inline-block; transition: transform .4s ease; }
+
+  .aqi-card{
+    background:var(--glass); border:1px solid var(--glass-border); backdrop-filter:blur(8px);
+    border-radius:16px; padding:16px 18px; margin-bottom:22px;
+  }
+  .aqi-top{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  .aqi-label{ font-family:'Space Mono',monospace; font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft); }
+  .aqi-badge{ font-family:'Inter'; font-weight:700; font-size:13px; padding:3px 10px; border-radius:999px; color:#fff; }
+  .aqi-value{ font-family:'Fraunces',serif; font-size:28px; font-weight:500; margin-bottom:8px; }
+  .aqi-bar{ height:6px; border-radius:4px; background:rgba(21,34,56,0.1); overflow:hidden; }
+  .aqi-fill{ height:100%; border-radius:4px; transition: width .6s ease; }
+  .aqi-sub{ font-size:12px; color:var(--ink-soft); margin-top:8px; }
+
+  .days{ display:flex; flex-direction:column; gap:2px; }
+  .day-row{
+    display:grid; grid-template-columns:74px 1fr auto auto; align-items:center; gap:12px;
+    padding:13px 6px; border-bottom:1px solid var(--line);
+  }
+  .day-row:last-child{ border-bottom:none; }
+  .day-name{ font-weight:600; font-size:14px; }
+  .day-ic{ font-size:18px; }
+  .day-range{ font-family:'Space Mono',monospace; font-size:13px; color:var(--ink-soft); justify-self:end; }
+  .day-range b{ color:var(--ink); }
+
+  footer{ text-align:center; margin-top:36px; font-size:11px; color:var(--ink-soft); }
+
+  .hidden{ display:none !important; }
+
+  @media (max-width:420px){
+    .grid{ grid-template-columns:repeat(2,1fr); }
+    .temp{ font-size:clamp(72px,24vw,120px); }
+    header{ flex-wrap:wrap; }
+  }
+</style>
+</head>
+<body>
+
+<div id="sky-layer"></div>
+
+<div class="wrap">
+  <header>
+    <div class="brand">Skyline<span>.</span></div>
+    <div class="header-right">
+      <div class="unit-toggle" role="group" aria-label="Units">
+        <button type="button" id="unit-c" class="active">°C</button>
+        <button type="button" id="unit-f">°F</button>
+      </div>
+      <div class="clock" id="clock">—</div>
+    </div>
+  </header>
+
+  <form id="search">
+    <input id="city-input" type="text" placeholder="Search a city…" autocomplete="off" />
+    <button type="submit" class="btn">Search</button>
+    <button type="button" class="btn ghost" id="locate-btn" title="Use my location">📍</button>
+  </form>
+
+  <div class="recent" id="recent"></div>
+
+  <div id="status"></div>
+
+  <main id="content" class="hidden">
+    <section class="hero">
+      <div class="place" id="place-name">—</div>
+      <div class="place-sub" id="place-time">—</div>
+      <div class="temp-row">
+        <div class="temp" id="temp-value">—<sup id="temp-unit">°C</sup></div>
+        <div class="icon-big" id="icon-big">☀️</div>
+      </div>
+      <div class="condition" id="condition">—</div>
+      <div class="feels" id="feels">—</div>
+      <div class="hilo" id="hilo">—</div>
+    </section>
+
+    <div class="horizon"></div>
+
+    <div class="arc-card">
+      <div class="arc-title">Sun position</div>
+      <svg class="arc-svg" id="arc-svg" viewBox="0 0 300 110" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="arc-times">
+        <span id="sunrise-time">—</span>
+        <span id="sunset-time">—</span>
+      </div>
+    </div>
+
+    <div class="hourly" id="hourly"></div>
+
+    <div class="grid">
+      <div class="stat"><div class="label">Wind</div><div class="value" id="wind">— <span class="compass" id="wind-arrow">↑</span></div></div>
+      <div class="stat"><div class="label">Humidity</div><div class="value" id="humidity">—<small> %</small></div></div>
+      <div class="stat"><div class="label">UV Index</div><div class="value" id="uv">—</div></div>
+      <div class="stat"><div class="label">Precipitation</div><div class="value" id="precip">—<small> mm</small></div></div>
+    </div>
+
+    <div class="aqi-card">
+      <div class="aqi-top">
+        <div class="aqi-label">Air Quality · US AQI</div>
+        <div class="aqi-badge" id="aqi-badge">—</div>
+      </div>
+      <div class="aqi-value" id="aqi-value">—</div>
+      <div class="aqi-bar"><div class="aqi-fill" id="aqi-fill"></div></div>
+      <div class="aqi-sub" id="aqi-sub">—</div>
+    </div>
+
+    <div class="horizon"></div>
+
+    <div class="days" id="days"></div>
+  </main>
+
+  <footer>Data from Open‑Meteo · No API key, ever. Times shown are local to the searched place.</footer>
+</div>
+
+<script>
+/* ---------- Weather code → icon / label ---------- */
+const WMO = {
+  0:['☀️','Clear sky'],1:['🌤️','Mainly clear'],2:['⛅','Partly cloudy'],3:['☁️','Overcast'],
+  45:['🌫️','Fog'],48:['🌫️','Depositing rime fog'],
+  51:['🌦️','Light drizzle'],53:['🌦️','Drizzle'],55:['🌧️','Dense drizzle'],
+  56:['🌧️','Freezing drizzle'],57:['🌧️','Freezing drizzle'],
+  61:['🌦️','Light rain'],63:['🌧️','Rain'],65:['🌧️','Heavy rain'],
+  66:['🌧️','Freezing rain'],67:['🌧️','Freezing rain'],
+  71:['🌨️','Light snow'],73:['🌨️','Snow'],75:['❄️','Heavy snow'],77:['❄️','Snow grains'],
+  80:['🌦️','Rain showers'],81:['🌧️','Rain showers'],82:['⛈️','Violent showers'],
+  85:['🌨️','Snow showers'],86:['❄️','Heavy snow showers'],
+  95:['⛈️','Thunderstorm'],96:['⛈️','Thunderstorm w/ hail'],99:['⛈️','Severe thunderstorm']
+};
+const codeInfo = c => WMO[c] || ['🌡️','Unknown'];
+
+const $ = id => document.getElementById(id);
+const statusEl = $('status');
+const contentEl = $('content');
+
+let unit = 'C'; // 'C' or 'F'
+let lastPlace = null;
+let lastWx = null;
+let lastAQ = null;
+let clockInterval = null;
+const recentCities = [];
+
+/* ---------- unit conversion (client-side, no refetch) ---------- */
+const c2f = c => c * 9/5 + 32;
+const kmh2mph = k => k * 0.621371;
+
+function fmtTemp(c){ return Math.round(unit === 'C' ? c : c2f(c)); }
+function tempSuffix(){ return unit === 'C' ? '°C' : '°F'; }
+function fmtWind(kmh){ return unit === 'C' ? Math.round(kmh) + ' km/h' : Math.round(kmh2mph(kmh)) + ' mph'; }
+
+$('unit-c').addEventListener('click', () => setUnit('C'));
+$('unit-f').addEventListener('click', () => setUnit('F'));
+function setUnit(u){
+  unit = u;
+  $('unit-c').classList.toggle('active', u === 'C');
+  $('unit-f').classList.toggle('active', u === 'F');
+  if(lastPlace && lastWx) renderWeather(lastPlace, lastWx, lastAQ, false);
+}
+
+/* ---------- recent searches (in-memory only, no persistence) ---------- */
+function addRecent(name){
+  const clean = name.trim();
+  if(!clean) return;
+  const existingIdx = recentCities.findIndex(c => c.toLowerCase() === clean.toLowerCase());
+  if(existingIdx !== -1) recentCities.splice(existingIdx, 1);
+  recentCities.unshift(clean);
+  if(recentCities.length > 5) recentCities.pop();
+  renderRecent();
+}
+function renderRecent(){
+  const el = $('recent');
+  el.innerHTML = '';
+  recentCities.forEach(name => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.textContent = name;
+    chip.addEventListener('click', () => loadCity(name));
+    el.appendChild(chip);
+  });
+}
+
+function setStatus(msg, isError=false){
+  statusEl.textContent = msg;
+  statusEl.style.color = isError ? '#B4432E' : '';
+}
+
+/* ---------- Sky background driven by local hour + condition ---------- */
+function paintSky(hourFloat, code){
+  const isNight = hourFloat < 6 || hourFloat >= 20;
+  const isDawn = hourFloat >= 5.5 && hourFloat < 8;
+  const isDusk = hourFloat >= 17.5 && hourFloat < 20;
+  const cloudy = [2,3,45,48,51,53,55,61,63,65,80,81,82,95,96,99].includes(code) || (hourFloat>=8&&hourFloat<17.5 && code>=3);
+
+  let g;
+  if(isNight){
+    g = 'linear-gradient(180deg,#0B1220 0%,#1B2A4A 55%,#2C3A5C 100%)';
+  } else if(isDawn){
+    g = 'linear-gradient(180deg,#3B4E77 0%,#8A7CA8 40%,#F2A57A 75%,#F7CE93 100%)';
+  } else if(isDusk){
+    g = 'linear-gradient(180deg,#2A3A63 0%,#7C5C86 35%,#E8794F 75%,#F2B25C 100%)';
+  } else if(cloudy){
+    g = 'linear-gradient(180deg,#6E829E 0%,#9AAEC4 50%,#CBD3D8 100%)';
+  } else {
+    g = 'linear-gradient(180deg,#3E76B8 0%,#6FA0D6 45%,#BFDCEF 100%)';
+  }
+  document.body.style.background = g;
+
+  const root = document.documentElement.style;
+  const dark = isNight;
+  root.setProperty('--ink', dark ? '#F2EFE9' : '#152238');
+  root.setProperty('--ink-soft', dark ? 'rgba(242,239,233,0.62)' : 'rgba(21,34,56,0.62)');
+  root.setProperty('--line', dark ? 'rgba(242,239,233,0.16)' : 'rgba(21,34,56,0.14)');
+  root.setProperty('--glass', dark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.30)');
+  root.setProperty('--glass-border', dark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.45)');
+
+  renderSkyLayer(isNight, cloudy);
+}
+
+function renderSkyLayer(isNight, cloudy){
+  const layer = $('sky-layer');
+  layer.innerHTML = '';
+  if(isNight){
+    for(let i=0;i<40;i++){
+      const s = document.createElement('div');
+      s.className = 'star twinkle';
+      s.style.left = Math.random()*100+'%';
+      s.style.top = Math.random()*60+'%';
+      s.style.animationDelay = (Math.random()*3).toFixed(2)+'s';
+      layer.appendChild(s);
+    }
+  } else if(cloudy){
+    for(let i=0;i<5;i++){
+      const c = document.createElement('div');
+      c.className = 'cloud ' + (i%2? 'drift2':'drift');
+      c.style.top = (10+i*14)+'%';
+      c.style.left = (i*18)+'%';
+      c.style.fontSize = (40+i*10)+'px';
+      c.textContent = '☁️';
+      layer.appendChild(c);
+    }
+  }
+}
+
+/* ---------- Clock ---------- */
+function startClock(tzOffsetSeconds){
+  if(clockInterval) clearInterval(clockInterval);
+  const render = () => {
+    const nowUTC = Date.now() + (new Date().getTimezoneOffset()*60000);
+    const local = new Date(nowUTC + tzOffsetSeconds*1000);
+    const hh = String(local.getHours()).padStart(2,'0'), mm = String(local.getMinutes()).padStart(2,'0');
+    $('clock').textContent = `${hh}:${mm} local`;
+    $('place-time').textContent = local.toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric'});
+  };
+  render();
+  clockInterval = setInterval(render, 15000);
+}
+
+/* ---------- Sun arc (signature element) ---------- */
+function renderSunArc(nowLocal, sunriseISO, sunsetISO){
+  const svg = $('arc-svg');
+  const sunrise = new Date(sunriseISO);
+  const sunset = new Date(sunsetISO);
+  const W = 300, H = 110, pad = 20;
+  const baseY = 92;
+
+  $('sunrise-time').textContent = sunrise.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  $('sunset-time').textContent = sunset.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+  const dayLenMs = sunset - sunrise;
+  let frac = (nowLocal - sunrise) / dayLenMs; // 0 at sunrise, 1 at sunset
+  const isDaytime = frac >= 0 && frac <= 1;
+  frac = Math.max(0, Math.min(1, frac));
+
+  const x1 = pad, x2 = W - pad;
+  const arcTopY = 14;
+  // parametrize position along a simple arc (semi-ellipse) by frac
+  const theta = Math.PI * (1 - frac); // PI -> 0 as frac 0 -> 1
+  const cx = (x1+x2)/2, rx = (x2-x1)/2, ry = baseY - arcTopY;
+  const px = cx - rx*Math.cos(theta);
+  const py = baseY - ry*Math.sin(theta);
+
+  const glyph = isDaytime ? '☀️' : '🌙';
+  const trackColor = 'var(--line)';
+
+  svg.innerHTML = `
+    <path d="M ${x1} ${baseY} A ${rx} ${ry} 0 0 1 ${x2} ${baseY}" fill="none" stroke="${trackColor.startsWith('var')?'currentColor':trackColor}" stroke-width="1.5" stroke-dasharray="3 5" opacity="0.35"/>
+    <line x1="${x1}" y1="${baseY}" x2="${x2}" y2="${baseY}" stroke="currentColor" opacity="0.2" stroke-width="1"/>
+    ${isDaytime ? `<circle cx="${px}" cy="${py}" r="7" fill="var(--gold)"/>` : ''}
+    <text x="${isDaytime?px:cx}" y="${isDaytime?py-14:baseY-46}" font-size="18" text-anchor="middle">${glyph}</text>
+  `;
+  svg.style.color = 'var(--ink)';
+}
+
+/* ---------- Air Quality ---------- */
+function aqiCategory(aqi){
+  if(aqi == null) return {label:'—', color:'#999', desc:'No data available.'};
+  if(aqi <= 50) return {label:'Good', color:'var(--good)', desc:'Air quality is satisfactory.'};
+  if(aqi <= 100) return {label:'Moderate', color:'var(--moderate)', desc:'Acceptable; some pollutants may affect very sensitive people.'};
+  if(aqi <= 150) return {label:'Unhealthy (sensitive)', color:'var(--unhealthy)', desc:'Sensitive groups may experience effects.'};
+  if(aqi <= 200) return {label:'Unhealthy', color:'var(--unhealthy)', desc:'Everyone may begin to experience effects.'};
+  if(aqi <= 300) return {label:'Very Unhealthy', color:'var(--bad)', desc:'Health warnings of emergency conditions.'};
+  return {label:'Hazardous', color:'var(--bad)', desc:'Health alert: everyone may experience serious effects.'};
+}
+
+function renderAQI(aq){
+  if(!aq || aq.current == null || aq.current.us_aqi == null){
+    $('aqi-value').textContent = '—';
+    $('aqi-badge').textContent = 'N/A';
+    $('aqi-badge').style.background = '#999';
+    $('aqi-fill').style.width = '0%';
+    $('aqi-sub').textContent = 'Air quality data unavailable for this location.';
+    return;
+  }
+  const aqi = Math.round(aq.current.us_aqi);
+  const cat = aqiCategory(aqi);
+  $('aqi-value').textContent = aqi;
+  $('aqi-badge').textContent = cat.label;
+  $('aqi-badge').style.background = cat.color;
+  $('aqi-fill').style.width = Math.min(100, (aqi/300)*100) + '%';
+  $('aqi-fill').style.background = cat.color;
+  $('aqi-sub').textContent = cat.desc;
+}
+
+/* ---------- Wind compass ---------- */
+function windDirLabel(deg){
+  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return dirs[Math.round(deg/22.5) % 16];
+}
+
+/* ---------- API calls (Open-Meteo — free, no key) ---------- */
+async function geocode(name){
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=en&format=json`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('Geocoding failed');
+  const data = await res.json();
+  if(!data.results || !data.results.length) throw new Error('City not found');
+  return data.results[0];
+}
+
+async function fetchWeather(lat, lon){
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,precipitation` +
+    `&hourly=temperature_2m,weather_code,precipitation_probability` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,sunrise,sunset` +
+    `&timezone=auto&temperature_unit=celsius&wind_speed_unit=kmh`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('Weather fetch failed');
+  return res.json();
+}
+
+async function fetchAirQuality(lat, lon){
+  try{
+    const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5`;
+    const res = await fetch(url);
+    if(!res.ok) return null;
+    return res.json();
+  }catch(e){ return null; }
+}
+
+/* ---------- Render ---------- */
+function renderWeather(place, wx, aq, updateSky=true){
+  lastPlace = place; lastWx = wx; lastAQ = aq;
+  contentEl.classList.remove('hidden');
+
+  const label = [place.name, place.admin1, place.country].filter(Boolean);
+  $('place-name').textContent = label.join(', ');
+
+  const cur = wx.current;
+  const [icon, label2] = codeInfo(cur.weather_code);
+  $('temp-value').innerHTML = fmtTemp(cur.temperature_2m) + '<sup id="temp-unit">'+tempSuffix()+'</sup>';
+  $('icon-big').textContent = icon;
+  $('condition').textContent = label2;
+  $('feels').textContent = `Feels like ${fmtTemp(cur.apparent_temperature)}${tempSuffix()}`;
+
+  const todayMax = fmtTemp(wx.daily.temperature_2m_max[0]);
+  const todayMin = fmtTemp(wx.daily.temperature_2m_min[0]);
+  $('hilo').innerHTML = `<b>${todayMax}°</b> / ${todayMin}°`;
+
+  $('wind').innerHTML = fmtWind(cur.wind_speed_10m) + ` <span class="compass" id="wind-arrow" style="transform:rotate(${cur.wind_direction_10m}deg)">↑</span> <small style="font-family:'Space Mono',monospace;font-size:11px;">${windDirLabel(cur.wind_direction_10m)}</small>`;
+  $('humidity').innerHTML = cur.relative_humidity_2m + '<small> %</small>';
+  $('uv').textContent = wx.daily.uv_index_max[0].toFixed(1);
+  $('precip').innerHTML = (unit==='C' ? cur.precipitation.toFixed(1)+' mm' : (cur.precipitation/25.4).toFixed(2)+' in');
+
+  renderAQI(aq);
+
+  // hourly strip — next 12 hours from now
+  const nowISO = wx.current.time;
+  const idxStart = wx.hourly.time.findIndex(t => t >= nowISO);
+  const start = idxStart === -1 ? 0 : idxStart;
+  const hourlyEl = $('hourly');
+  hourlyEl.innerHTML = '';
+  for(let i=start; i<Math.min(start+12, wx.hourly.time.length); i++){
+    const t = new Date(wx.hourly.time[i]);
+    const [ic] = codeInfo(wx.hourly.weather_code[i]);
+    const card = document.createElement('div');
+    card.className = 'hour-card';
+    card.innerHTML = `
+      <div class="t">${i===start ? 'Now' : t.getHours()+':00'}</div>
+      <div class="ic">${ic}</div>
+      <div class="v">${fmtTemp(wx.hourly.temperature_2m[i])}°</div>
+    `;
+    hourlyEl.appendChild(card);
+  }
+
+  // 7-day forecast
+  const daysEl = $('days');
+  daysEl.innerHTML = '';
+  const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  wx.daily.time.forEach((d, i) => {
+    const date = new Date(d + 'T00:00:00');
+    const [ic, lab] = codeInfo(wx.daily.weather_code[i]);
+    const hi = fmtTemp(wx.daily.temperature_2m_max[i]);
+    const lo = fmtTemp(wx.daily.temperature_2m_min[i]);
+    const row = document.createElement('div');
+    row.className = 'day-row';
+    row.innerHTML = `
+      <div class="day-name">${i===0 ? 'Today' : dayNames[date.getDay()]}</div>
+      <div class="day-ic">${ic} <span style="font-size:12px;color:var(--ink-soft);">${lab}</span></div>
+      <div class="day-range"><b>${hi}°</b></div>
+      <div class="day-range">${lo}°</div>
+    `;
+    daysEl.appendChild(row);
+  });
+
+  const localNow = new Date(nowISO);
+  renderSunArc(localNow, wx.daily.sunrise[0], wx.daily.sunset[0]);
+
+  if(updateSky){
+    const hourFloat = localNow.getHours() + localNow.getMinutes()/60;
+    paintSky(hourFloat, cur.weather_code);
+    startClock(wx.utc_offset_seconds);
+  }
+}
+
+/* ---------- Flows ---------- */
+async function loadCity(name){
+  try{
+    setStatus('Searching…');
+    const place = await geocode(name);
+    setStatus('Loading forecast…');
+    const [wx, aq] = await Promise.all([
+      fetchWeather(place.latitude, place.longitude),
+      fetchAirQuality(place.latitude, place.longitude)
+    ]);
+    renderWeather(place, wx, aq);
+    addRecent(place.name);
+    setStatus('');
+  }catch(err){
+    console.error(err);
+    setStatus(err.message || 'Something went wrong. Try another city.', true);
+  }
+}
+
+async function loadCoords(lat, lon){
+  try{
+    setStatus('Loading forecast…');
+    const [wx, aq] = await Promise.all([fetchWeather(lat, lon), fetchAirQuality(lat, lon)]);
+    const place = { name:'My location', admin1:'', country:'' };
+    renderWeather(place, wx, aq);
+    setStatus('');
+  }catch(err){
+    console.error(err);
+    setStatus(err.message || 'Could not load weather for your location.', true);
+  }
+}
+
+$('search').addEventListener('submit', e => {
+  e.preventDefault();
+  const val = $('city-input').value.trim();
+  if(val){ loadCity(val); $('city-input').value=''; }
+});
+
+$('locate-btn').addEventListener('click', () => {
+  if(!navigator.geolocation){
+    setStatus('Geolocation is not available in this browser.', true);
+    return;
+  }
+  setStatus('Finding your location…');
+  navigator.geolocation.getCurrentPosition(
+    pos => loadCoords(pos.coords.latitude, pos.coords.longitude),
+    () => setStatus('Location access denied. Try searching a city instead.', true),
+    { timeout: 8000 }
+  );
+});
+
+// initial load
+paintSky(new Date().getHours(), 0);
+loadCity('London');
+</script>
+</body>
+</html>
